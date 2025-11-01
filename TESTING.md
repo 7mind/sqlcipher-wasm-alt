@@ -4,20 +4,31 @@
 
 ### First Time Setup
 
-1. **Install dependencies:**
+1. **Enter Nix environment:**
+   ```bash
+   direnv allow
+   # or
+   nix develop
+   ```
+
+2. **Install npm dependencies:**
    ```bash
    npm install
    ```
 
-2. **Install Playwright browsers:**
+3. **Install Playwright browsers (in FHS environment):**
    ```bash
-   npx playwright install chromium firefox
+   nix develop .#playwright --command npx playwright install chromium firefox
    ```
 
-3. **Build the WASM module:**
+4. **Build the WASM module:**
    ```bash
    npm run build
    ```
+
+### Why FHS Environment?
+
+Playwright browsers require system libraries that aren't available in the standard Nix environment. We use an FHS (Filesystem Hierarchy Standard) environment that provides these libraries.
 
 ### Running Tests
 

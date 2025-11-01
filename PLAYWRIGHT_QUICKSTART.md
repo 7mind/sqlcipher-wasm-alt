@@ -3,11 +3,17 @@
 ## Setup (One Time)
 
 ```bash
-# Install dependencies
+# Enter Nix environment
+direnv allow
+
+# Install npm dependencies
 npm install
 
-# Install browsers
-npx playwright install chromium firefox
+# Install browsers (in FHS environment)
+nix develop .#playwright --command npx playwright install chromium firefox
+
+# Build WASM module
+npm run build
 ```
 
 ## Run Tests
