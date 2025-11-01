@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQLCipher WebAssembly Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 5px;
+            border-left: 4px solid #4CAF50;
+        }
+        .section h2 {
+            margin-top: 0;
+            color: #4CAF50;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #cccccc;
+            cursor: not-allowed;
+        }
+        #status {
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        #status.loading {
+            background: #fff3cd;
+            color: #856404;
+        }
+        #status.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        #status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        #results {
+            margin-top: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background: #4CAF50;
+            color: white;
+        }
+        tr:hover {
+            background: #f5f5f5;
+        }
+        code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+        .info-box {
+            background: #e7f3fe;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔒 SQLCipher WebAssembly Test</h1>
+        <p class="subtitle">Testing encrypted database access in the browser using WebAssembly</p>
+
+        <div class="info-box">
+            <strong>Test Flow:</strong><br>
+            1. C++ program creates encrypted database →
+            2. Database encoded to base64 →
+            3. WebAssembly module decodes and queries →
+            4. Results displayed below
+        </div>
+
+        <div class="section">
+            <h2>Database Configuration</h2>
+            <p><strong>Password:</strong> <code>test_password_123</code></p>
+            <p><strong>Table:</strong> <code>users</code> (id, name, email, age)</p>
+        </div>
+
+        <div class="section">
+            <h2>Actions</h2>
+            <button id="loadBtn" onclick="loadAndQuery()">Load Encrypted Database</button>
+            <button id="queryBtn" onclick="runCustomQuery()" disabled>Run Custom Query</button>
+        </div>
+
+        <div id="status"></div>
+
+        <div id="results"></div>
+    </div>
+
+    <script type="module">
+        import createSQLCipherModule from './sqlcipher.js';
+
+        let db = null;
+        let Module = null;
+
+        async function init() {
+            setStatus('Loading WebAssembly module...', 'loading');
+            try {
+                Module = await createSQLCipherModule();
+                setStatus('WebAssembly module loaded successfully!', 'success');
+                console.log('SQLCipher WASM module ready');
+            } catch (error) {
+                setStatus('Failed to load WebAssembly module: ' + error.message, 'error');
+                console.error('Failed to load WASM:', error);
+            }
+        }
+
+        function setStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = type;
+        }
+
+        async function loadDatabase() {
+            if (!Module) {
+                setStatus('WebAssembly module not loaded yet', 'error');
+                return false;
+            }
+
+            try {
+                // Fetch the base64 encoded database
+                setStatus('Fetching encrypted database...', 'loading');
+                const response = await fetch('./encrypted_db_base64.txt');
+                if (!response.ok) {
+                    throw new Error('Failed to fetch database file');
+                }
+
+                const base64Data = await response.text();
+                setStatus('Database loaded, decrypting...', 'loading');
+
+                // Create database instance
+                db = new Module.SQLCipherDB();
+
+                // Open database with password
+                const password = 'test_password_123';
+                const success = db.openFromBase64(base64Data, password);
+
+                if (!success) {
+                    const error = db.getLastError();
+                    throw new Error('Failed to open database: ' + error);
+                }
+
+                setStatus('✓ Database decrypted successfully!', 'success');
+                document.getElementById('queryBtn').disabled = false;
+                return true;
+            } catch (error) {
+                setStatus('Error: ' + error.message, 'error');
+                console.error('Error loading database:', error);
+                return false;
+            }
+        }
+
+        async function queryDatabase(sql) {
+            if (!db) {
+                setStatus('Database not loaded', 'error');
+                return null;
+            }
+
+            try {
+                const resultJson = db.query(sql);
+                return JSON.parse(resultJson);
+            } catch (error) {
+                setStatus('Query error: ' + error.message, 'error');
+                console.error('Query error:', error);
+                return null;
+            }
+        }
+
+        function displayResults(results) {
+            const resultsDiv = document.getElementById('results');
+
+            if (!results || results.length === 0) {
+                resultsDiv.innerHTML = '<div class="section"><h2>Results</h2><p>No results found.</p></div>';
+                return;
+            }
+
+            if (results.error) {
+                resultsDiv.innerHTML = `<div class="section"><h2>Error</h2><p style="color: red;">${results.error}</p></div>`;
+                return;
+            }
+
+            // Build table
+            const keys = Object.keys(results[0]);
+            let html = '<div class="section"><h2>Query Results</h2>';
+            html += `<p>Found ${results.length} row(s)</p>`;
+            html += '<table><thead><tr>';
+
+            keys.forEach(key => {
+                html += `<th>${key}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+
+            results.forEach(row => {
+                html += '<tr>';
+                keys.forEach(key => {
+                    html += `<td>${row[key] !== null ? row[key] : '<em>null</em>'}</td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '</tbody></table></div>';
+            resultsDiv.innerHTML = html;
+        }
+
+        async function loadAndQuery() {
+            const success = await loadDatabase();
+            if (success) {
+                // Run a test query
+                setStatus('Running test query...', 'loading');
+                const results = await queryDatabase('SELECT * FROM users ORDER BY id');
+                if (results) {
+                    setStatus('✓ Query completed successfully!', 'success');
+                    displayResults(results);
+                }
+            }
+        }
+
+        async function runCustomQuery() {
+            const sql = prompt('Enter SQL query:', 'SELECT * FROM users WHERE age > 25');
+            if (sql) {
+                setStatus('Executing query...', 'loading');
+                const results = await queryDatabase(sql);
+                if (results) {
+                    setStatus('✓ Query completed successfully!', 'success');
+                    displayResults(results);
+                }
+            }
+        }
+
+        // Make functions available globally
+        window.loadAndQuery = loadAndQuery;
+        window.runCustomQuery = runCustomQuery;
+
+        // Initialize on page load
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+# Source files (only ship dist/)
+src/
+vendor/
+build/
+test/
+www/
+
+# Build scripts
+*.sh
+flake.nix
+flake.lock
+
+# Documentation (except main README and LICENSE)
+CONTRIBUTING.md
+QUICKSTART.md
+README.md
+docs/
+
+# Development files
+.direnv/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Test files
+*.test.js
+*.test.ts
+*.spec.js
+*.spec.ts
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+
+# Other
+examples/
+.envrc
+.DS_Store
+Thumbs.db

@@ -1,0 +1,58 @@
+{
+  "name": "@7mind.io/sqlcipher-wasm",
+  "version": "1.0.0",
+  "description": "SQLCipher (encrypted SQLite) compiled to WebAssembly with OpenSSL crypto provider",
+  "main": "dist/sqlcipher.js",
+  "types": "dist/sqlcipher.d.ts",
+  "files": [
+    "dist/sqlcipher.js",
+    "dist/sqlcipher.wasm",
+    "dist/sqlcipher.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "./build-all.sh",
+    "build:openssl": "./build-openssl.sh",
+    "build:sqlcipher": "./build-sqlcipher.sh",
+    "build:native": "./build-native-tools.sh",
+    "build:wasm": "./build-wasm.sh",
+    "test": "./test-complete.sh",
+    "serve": "./serve.sh",
+    "clean": "rm -rf build/ vendor/ dist/ test/*.db test/*.txt",
+    "prepare": "npm run build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/7mind/sqlcipher-wasm.git"
+  },
+  "keywords": [
+    "sqlite",
+    "sqlcipher",
+    "wasm",
+    "webassembly",
+    "encryption",
+    "database",
+    "openssl",
+    "crypto",
+    "aes",
+    "browser",
+    "typescript"
+  ],
+  "author": "7mind.io",
+  "license": "BSD-3-Clause",
+  "bugs": {
+    "url": "https://github.com/7mind/sqlcipher-wasm/issues"
+  },
+  "homepage": "https://github.com/7mind/sqlcipher-wasm#readme",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "devDependencies": {},
+  "dependencies": {},
+  "peerDependencies": {}
+}

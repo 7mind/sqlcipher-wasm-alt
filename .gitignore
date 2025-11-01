@@ -1,0 +1,69 @@
+# Build artifacts
+build/
+dist/
+*.o
+*.a
+*.wasm
+*.js.map
+
+# Vendor dependencies (downloaded during build)
+vendor/
+
+# Test artifacts
+test/*.db
+test/*.txt
+
+# Temporary files
+*.log
+*.tmp
+/tmp/
+.cache/
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+yarn.lock
+
+# IDE and Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Nix
+.direnv/
+result
+result-*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local development
+www/encrypted_db_base64.txt
+www/sqlcipher.js
+www/sqlcipher.wasm
+
+# Documentation build
+docs/_build/
+site/
+
+# Coverage and testing
+coverage/
+.nyc_output/
+*.lcov
+
+# Environment
+.env
+.env.local
+.env.*.local
