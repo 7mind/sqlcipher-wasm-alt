@@ -2,67 +2,64 @@ name: CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
   pull_request:
-    branches: [ main ]
+    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Install Nix
-      uses: cachix/install-nix-action@v24
-      with:
-        nix_path: nixpkgs=channel:nixos-unstable
+      - name: Install Nix
+        uses: cachix/install-nix-action@v25
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
 
-    - name: Setup Cachix
-      uses: cachix/cachix-action@v12
-      with:
-        name: 7mind
-        authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+      - name: Build OpenSSL
+        run: nix develop --command ./build-openssl.sh
 
-    - name: Build OpenSSL
-      run: nix develop --command ./build-openssl.sh
+      - name: Build SQLCipher
+        run: nix develop --command ./build-sqlcipher.sh
 
-    - name: Build SQLCipher
-      run: nix develop --command ./build-sqlcipher.sh
+      - name: Build Native Tools
+        run: nix develop --command ./build-native-tools.sh
 
-    - name: Build Native Tools
-      run: nix develop --command ./build-native-tools.sh
+      - name: Build WebAssembly Module
+        run: nix develop --command ./build-wasm.sh
 
-    - name: Build WebAssembly Module
-      run: nix develop --command ./build-wasm.sh
+      - name: Run Tests
+        run: nix develop --command ./test-complete.sh
 
-    - name: Run Tests
-      run: nix develop --command ./test-complete.sh
+      - name: Prepare Distribution
+        run: |
+          mkdir -p dist
+          cp www/sqlcipher.js dist/
+          cp www/sqlcipher.wasm dist/
+          cp dist/sqlcipher.d.ts dist/ || true
 
-    - name: Prepare Distribution
-      run: |
-        mkdir -p dist
-        cp www/sqlcipher.js dist/
-        cp www/sqlcipher.wasm dist/
-        cp dist/sqlcipher.d.ts dist/ || true
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: wasm-build
+          path: |
+            dist/sqlcipher.js
+            dist/sqlcipher.wasm
+            dist/sqlcipher.d.ts
 
-    - name: Upload Artifacts
-      uses: actions/upload-artifact@v3
-      with:
-        name: wasm-build
-        path: |
-          dist/sqlcipher.js
-          dist/sqlcipher.wasm
-          dist/sqlcipher.d.ts
-
-    - name: Check Bundle Size
-      run: |
-        echo "Bundle sizes:"
-        ls -lh dist/
-        echo ""
-        echo "Compressed sizes:"
-        gzip -c dist/sqlcipher.wasm | wc -c | awk '{print "WASM (gzipped): " $1/1024/1024 " MB"}'
-        gzip -c dist/sqlcipher.js | wc -c | awk '{print "JS (gzipped): " $1/1024 " KB"}'
+      - name: Check Bundle Size
+        run: |
+          echo "Bundle sizes:"
+          ls -lh dist/
+          echo ""
+          echo "Compressed sizes:"
+          gzip -c dist/sqlcipher.wasm | wc -c | awk '{print "WASM (gzipped): " $1/1024/1024 " MB"}'
+          gzip -c dist/sqlcipher.js | wc -c | awk '{print "JS (gzipped): " $1/1024 " KB"}'
 
   test:
     runs-on: ubuntu-latest
@@ -73,26 +70,26 @@ jobs:
         browser: [chromium, firefox]
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Download Artifacts
-      uses: actions/download-artifact@v3
-      with:
-        name: wasm-build
-        path: dist
+      - name: Download Artifacts
+        uses: actions/download-artifact@v3
+        with:
+          name: wasm-build
+          path: dist
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '18'
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
 
-    - name: Install Playwright
-      run: |
-        npm install -D @playwright/test
-        npx playwright install ${{ matrix.browser }}
+      - name: Install Playwright
+        run: |
+          npm install -D @playwright/test
+          npx playwright install ${{ matrix.browser }}
 
-    - name: Run Browser Tests
-      run: npx playwright test --project=${{ matrix.browser }}
+      - name: Run Browser Tests
+        run: npx playwright test --project=${{ matrix.browser }}
 
   publish:
     runs-on: ubuntu-latest
@@ -100,48 +97,48 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Download Artifacts
-      uses: actions/download-artifact@v3
-      with:
-        name: wasm-build
-        path: dist
+      - name: Download Artifacts
+        uses: actions/download-artifact@v3
+        with:
+          name: wasm-build
+          path: dist
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '18'
-        registry-url: 'https://registry.npmjs.org'
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+          registry-url: "https://registry.npmjs.org"
 
-    - name: Check Version
-      id: version
-      run: |
-        VERSION=$(node -p "require('./package.json').version")
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
+      - name: Check Version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
 
-        # Check if version exists on npm
-        if npm view @7mind.io/sqlcipher-wasm@$VERSION version 2>/dev/null; then
-          echo "exists=true" >> $GITHUB_OUTPUT
-        else
-          echo "exists=false" >> $GITHUB_OUTPUT
-        fi
+          # Check if version exists on npm
+          if npm view @7mind.io/sqlcipher-wasm@$VERSION version 2>/dev/null; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
 
-    - name: Publish to npm
-      if: steps.version.outputs.exists == 'false'
-      run: npm publish --access public
-      env:
-        NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish to npm
+        if: steps.version.outputs.exists == 'false'
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-    - name: Create GitHub Release
-      if: steps.version.outputs.exists == 'false'
-      uses: actions/create-release@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        tag_name: v${{ steps.version.outputs.version }}
-        release_name: Release v${{ steps.version.outputs.version }}
-        body: |
-          See [CHANGELOG.md](https://github.com/7mind/sqlcipher-wasm/blob/main/CHANGELOG.md) for details.
-        draft: false
-        prerelease: false
+      - name: Create GitHub Release
+        if: steps.version.outputs.exists == 'false'
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          release_name: Release v${{ steps.version.outputs.version }}
+          body: |
+            See [CHANGELOG.md](https://github.com/7mind/sqlcipher-wasm/blob/main/CHANGELOG.md) for details.
+          draft: false
+          prerelease: false
